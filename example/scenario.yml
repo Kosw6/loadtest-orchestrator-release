@@ -1,0 +1,45 @@
+meta:
+  name: node-api-test
+  description: "YAML을 읽어서 k6 스크립트를 생성하는 첫 실습"
+
+# load:
+#   base_url: http://localhost:8080
+#   vus: 10
+#   duration: 30s
+#   endpoints:
+#     - name: nodes
+#       method: GET
+#       path: /api/nodes
+#     - name: stocks
+#       method: GET
+#       path: /api/stocks
+steps:
+  # - name: health-check
+  #   type: health
+  #   base_url: http://localhost:8080
+  #   vus: 1
+  #   duration: 1s
+  #   endpoints:
+  #     - name: health
+  #       method: GET
+  #       path: /api/health
+  - id : read
+    name: node-read-test
+    type: k6
+    base_url: http://localhost:8080
+    vus: 10
+    duration: 30s
+    endpoints:
+      - name: nodes
+        method: GET
+        path: /api/nodes
+  - id : fetch
+    name: node-fetch-test
+    type: k6
+    base_url: http://localhost:8080
+    vus: 10
+    duration: 30s
+    endpoints:
+      - name: nodes
+        method: PUT
+        path: /api/nodes

@@ -1,0 +1,24 @@
+import http from 'k6/http';
+import { check, sleep } from 'k6';
+
+export const options = {
+  vus: {{.VUs}},
+  duration: '{{.Duration}}',
+};
+
+const BASE_URL = '{{.BaseURL}}';
+
+export default function () {
+{{range .Endpoints}}
+  console.log('request: {{.Method}} {{.Path}}');
+
+  {
+    const res = http.{{.MethodLower}}(`${BASE_URL}{{.Path}}`);
+    check(res, {
+      '{{.Name}} status is 2xx': (r) => r.status >= 200 && r.status < 300,
+    });
+  }
+
+{{end}}
+  sleep(1);
+}

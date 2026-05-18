@@ -1,0 +1,82 @@
+meta:
+  name: n+1-comparison
+  description: "Lazy loading vs Fetch Join N+1 부하 비교"
+
+steps:
+  - id: docker-up
+    name: docker-up
+    type: command
+    command: docker compose up -d
+
+  - id: wait-app
+    name: wait-for-app
+    type: command
+    depends_on: [docker-up]
+    command: |
+      $max = 12
+      for ($i = 1; $i -le $max; $i++) {
+        try {
+          Invoke-WebRequest -Uri http://localhost:8080/api/posts/fetch -UseBasicParsing | Out-Null
+          Write-Host "App is ready!"
+          exit 0
+        } catch {
+          Write-Host "Waiting for app... ($i/$max)"
+          Start-Sleep 5
+        }
+      }
+      exit 1
+
+  - id: lazy-loading
+    name: lazy-loading
+    type: k6
+    depends_on: [wait-app]
+    flow: endpoints
+    template: templates/k6_http_get_no_auth.js.tmpl
+    base_url: http://localhost:8080
+    rps: 300
+    vus: 10
+    duration: 30s
+    users:
+      auth:
+        type: none
+    params:
+      mode: rows
+      strategy: round_robin
+    endpoints:
+      - key: lazy
+        name: lazy-loading
+        method: GET
+        path: /api/posts/lazy
+        weight: 100
+        headers:
+          Content-Type: application/json
+
+  - id: fetch-join
+    name: fetch-join
+    type: k6
+    depends_on: [wait-app]   # lazy-loading과 동시에 실행
+    flow: endpoints
+    template: templates/k6_http_get_no_auth.js.tmpl
+    base_url: http://localhost:8080
+    rps: 300
+    vus: 10
+    duration: 30s
+    users:
+      auth:
+        type: none
+    params:
+      mode: rows
+      strategy: round_robin
+    endpoints:
+      - key: fetch
+        name: fetch-join
+        method: GET
+        path: /api/posts/fetch
+        weight: 100
+        headers:
+          Content-Type: application/json
+  - id: docker-down
+    name: docker-down
+    type: command
+    depends_on: [lazy-loading, fetch-join]   # 둘 다 끝난 후 실행
+    command: docker compose down

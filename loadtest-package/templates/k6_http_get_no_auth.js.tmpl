@@ -1,0 +1,67 @@
+import http from "k6/http";
+import { check, sleep } from "k6";
+
+{{- if .RPS }}
+export const options = {
+  scenarios: {
+    default: {
+      executor: "constant-arrival-rate",
+      rate: {{ .RPS }},
+      timeUnit: "1s",
+      duration: "{{ .Duration }}",
+      preAllocatedVUs: {{ .VUs }},
+    },
+  },
+};
+{{- else }}
+export const options = {
+  vus: {{ .VUs }},
+  duration: "{{ .Duration }}",
+};
+{{- end }}
+
+const BASE_URL = "{{ .BaseURL }}";
+
+const endpoints = [
+{{- range .Endpoints }}
+  {
+    key: "{{ .Key }}",
+    name: "{{ .Name }}",
+    method: "{{ .MethodLower }}",
+    path: "{{ .Path }}",
+    weight: {{ .Weight }},
+    headers: {
+    {{- range $k, $v := .Headers }}
+      "{{ $k }}": "{{ $v }}",
+    {{- end }}
+    },
+  },
+{{- end }}
+];
+
+export default function () {
+  const endpoint = pickEndpoint(endpoints);
+  const url = `${BASE_URL}${endpoint.path}`;
+
+  const res = http.get(url, { headers: endpoint.headers });
+
+  check(res, {
+    [`${endpoint.name} status is 2xx`]: (r) => r.status >= 200 && r.status < 300,
+  });
+
+  sleep(1);
+}
+
+function pickEndpoint(items) {
+  const total = items.reduce((sum, item) => sum + (item.weight || 1), 0);
+  let rand = Math.random() * total;
+
+  for (const item of items) {
+    rand -= item.weight || 1;
+    if (rand <= 0) {
+      return item;
+    }
+  }
+
+  return items[items.length - 1];
+}
